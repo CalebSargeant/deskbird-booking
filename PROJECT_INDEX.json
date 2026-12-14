@@ -24,7 +24,7 @@
     },
     "k8s_base": {
       "path": "k8s/base/cronjob.yaml",
-      "purpose": "CronJob spec: currently suspended (suspend: true); schedule 'Mon & Thu 01:00 Europe/Amsterdam' (spec.timeZone set — required to avoid wrong-day bookings), env from deskbird-credentials secret including BOOKING_WEEKDAYS and BOOKING_TIMEZONE, resource limits, backoffLimit/activeDeadlineSeconds, in-memory /dev/shm volume.",
+      "purpose": "CronJob spec: schedule 'Mon & Thu 01:00 Europe/Amsterdam' (spec.timeZone set — required to avoid wrong-day bookings), env from deskbird-credentials secret including BOOKING_WEEKDAYS and BOOKING_TIMEZONE, resource limits, backoffLimit/activeDeadlineSeconds, in-memory /dev/shm volume.",
       "exports": ["CronJob/deskbird-booking"],
       "depends_on": ["deskbird-credentials secret", "ghcr.io/calebsargeant/deskbird-booking image"]
     },

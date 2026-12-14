@@ -195,8 +195,6 @@ The CronJob schedule is configured in `k8s/base/cronjob.yaml`. Adjust as needed:
 - Default: Every Monday and Thursday at 01:00 `Europe/Amsterdam` (`0 1 * * 1,4`)
 - Format: Standard cron syntax
 
-> **Note:** `k8s/base/cronjob.yaml` sets `suspend: true`. Scheduled runs don't fire until you change that to `false` and re-apply with `kubectl apply -k k8s/overlays/prod`.
-
 Because each run books 7 days ahead, a Monday run books the following Monday and a Thursday
 run books the following Thursday. The script independently enforces this via `BOOKING_WEEKDAYS`,
 so an off-schedule or manual run cannot book an unwanted day.
