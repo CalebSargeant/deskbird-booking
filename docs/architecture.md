@@ -16,7 +16,7 @@ The script executes as one sequence wrapped in a `try/except/finally`:
 
 1. **Config bootstrap** — read env vars; **raises immediately if `OFFICE_ID` or
    `FLOOR_ID` is unset**. Fetch `username`/`password` from 1Password. Resolve the
-   target booking date (today + 7 days) in the configured timezone. **Exit silently
+   target booking date (today + 7 days) in the configured timezone. **Log and exit 0
    if the target date is not a configured booking weekday** (guard rail: CronJob
    fires on Mon/Thu 01:00 office-local, but the script verifies the day anyway).
 2. **Browser setup** — headless Chromium via Selenium (`--headless=new`,

@@ -27,8 +27,9 @@ The script uses 1Password CLI to fetch credentials at runtime, making it fully c
 
 ## Configuration
 
-All configuration is via environment variables, sourced in production from the
-`deskbird-credentials` Kubernetes secret.
+All configuration is via environment variables. In production, the credentials and desk
+IDs come from the `deskbird-credentials` Kubernetes secret. `BOOKING_TIMEZONE` and
+`BOOKING_WEEKDAYS` are set as literal values in the CronJob spec, not from the secret.
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
@@ -187,6 +188,8 @@ booking Wednesdays and failing every Sunday. Both layers are now pinned to the o
 
 ## Troubleshooting
 
+- **Run exits with no booking and no error**: The target date (today + 7 days, in `BOOKING_TIMEZONE`) isn't in `BOOKING_WEEKDAYS`. The script logs `is not a booking weekday ... skipping run` and exits 0. This is expected for off-schedule runs.
+- **Preferred desk not booked**: The log shows `Preferred desk '<name>' not available - booking first available desk` when `PREFERRED_DESK` isn't in the suggestions.
 - **Authentication failures**: Check 1Password service account has read access to credentials
 - **Booking failures**: Verify `OFFICE_ID` and `FLOOR_ID` are correct
 - **Debug screenshots**: Check `/tmp/deskbird_*.png` in the container on failure
