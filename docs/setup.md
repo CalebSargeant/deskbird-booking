@@ -38,7 +38,7 @@ IDs come from the `deskbird-credentials` Kubernetes secret. `BOOKING_TIMEZONE` a
 | `OP_VAULT` | no | `Private` | 1Password vault name. |
 | `OFFICE_ID` | yes | — | Deskbird office ID (from the booking URL). |
 | `FLOOR_ID` | yes | — | Deskbird floor ID (from the booking URL). |
-| `PREFERRED_DESK` | no | — | e.g. `5.09 D`. Books this desk first, else any available. |
+| `PREFERRED_DESK` | no | — | e.g. `5.09 D`. The script looks for a suggestion card whose text contains the desk number and the single-letter seat label. Books that desk first, else the first available desk. |
 | `BOOKING_TIMEZONE` | no | `Europe/Amsterdam` | IANA timezone for date calculations (e.g. `Europe/London`, `America/New_York`). |
 | `BOOKING_WEEKDAYS` | no | `mon,thu` | Comma-separated weekday names or numbers (e.g. `mon,thu` or `0,3`; Monday=0). |
 | `LOG_LEVEL` | no | `INFO` | Logging verbosity: `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
@@ -180,14 +180,42 @@ If `timeZone` is unset the controller fires at 01:00 CEST, which is 23:00 UTC th
 *previous* day. The container runs UTC, so it would see Sunday/Wednesday instead of Monday/Thursday —
 booking Wednesdays and failing every Sunday. Both layers are now pinned to the office timezone.
 
+## Limits
+
+The CronJob sets these limits. Change them in `k8s/base/cronjob.yaml`.
+
+| Setting | Value | Effect |
+|---------|-------|--------|
+| `backoffLimit` | `2` | A failed run is retried up to two times. |
+| `activeDeadlineSeconds` | `900` | A run that is still going after 15 minutes is killed. |
+| `resources.requests` | `512Mi` memory, `200m` CPU | Guaranteed for each run. |
+| `resources.limits` | `1Gi` memory, `0.75` CPU | Hard ceiling for each run. |
+| `/dev/shm` `emptyDir` | in memory, `sizeLimit: 512Mi` | Shared memory for Chromium. |
+| `successfulJobsHistoryLimit` / `failedJobsHistoryLimit` | `3` / `3` | Finished Jobs kept for inspection. |
+
 ## Troubleshooting
 
 - **Run exits with no booking and no error**: The target date (today + 7 days, in `BOOKING_TIMEZONE`) isn't in `BOOKING_WEEKDAYS`. The script logs `is not a booking weekday ... skipping run` and exits 0. This is expected for off-schedule runs.
 - **Preferred desk not booked**: The log shows `Preferred desk '<name>' not available - booking first available desk` when `PREFERRED_DESK` isn't in the suggestions.
+- **`Desk already booked for this date - no action needed`**: A booking already exists for the target day. The script exits 0 without booking again. This is not an error.
 - **Authentication failures**: Check 1Password service account has read access to credentials
 - **Booking failures**: Verify `OFFICE_ID` and `FLOOR_ID` are correct
 - **Debug screenshots**: Check `/tmp/deskbird_*.png` in the container on failure
 - **MFA issues**: Ensure TOTP is configured in your 1Password item
+
+### Error messages
+
+These messages come from the script's logs. Each one stops the run with a non-zero exit, except the warning at the end of the list.
+
+- **`OFFICE_ID and FLOOR_ID environment variables must be set`**: One or both IDs are missing. The script stops before it contacts 1Password or starts Chromium. Set both values.
+- **`Invalid BOOKING_TIMEZONE '<name>'`**: The value isn't an IANA timezone name. Use a name like `Europe/London`.
+- **`Invalid weekday '<token>' in BOOKING_WEEKDAYS`**, **`Invalid weekday number '<token>'`**, or **`BOOKING_WEEKDAYS must list at least one weekday`**: Use names (`mon`, `thu`) or numbers from 0 (Monday) to 6 (Sunday), separated by commas.
+- **`Failed to fetch <field> from 1Password: <stderr>`**: The `op` CLI call failed. The `<stderr>` text usually names the cause, such as a bad service account token or an item that the token can't read. Check `OP_SERVICE_ACCOUNT_TOKEN`, `OP_ITEM_NAME`, and `OP_VAULT`.
+- **`Field '<field>' not found in item '<item>'`**: The 1Password item has no `username` or `password` field. Check the field names in the item.
+- **`Could not find Sign in button on login page`** or **`Could not find Microsoft SSO button on login page`**: The Deskbird or Microsoft sign-in page doesn't match the selectors the script tries. The run saves a screenshot. Check whether the login UI changed.
+- **`Could not find a valid booking time range accepted by Deskbird`**: Deskbird rejected all three windows (08:00-17:00, 08:00-18:00, 09:00-17:00) with `end time of booking is invalid`. Check whether your office has changed its opening hours.
+- **`Could not find Quick book button`**: The page loaded, but no suggestion had a bookable button. The desks may be full, or the UI may have changed. Check `/tmp/deskbird_no_button_found.png`.
+- **`Could not positively confirm the booking, but Quick book was clicked`**: This is a warning. The script clicked the button but didn't see the booking card afterwards. Check Deskbird for the booking before you retry.
 
 ## Docs
 
